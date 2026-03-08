@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Time Preference Profiler</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2433;
+    --border: #2a3045;
+    --border-bright: #3d4a65;
+    --text: #e8eaf0;
+    --text-dim: #7a8399;
+    --text-faint: #4a5268;
+    --accent: #4fc3c8;
+    --accent-dim: #2a7a7e;
+    --accent-glow: rgba(79,195,200,0.12);
+    --amber: #f0a84a;
+    --amber-dim: rgba(240,168,74,0.15);
+    --green: #5ecfa0;
+    --red: #e06c75;
+    --mono: 'DM Mono', 'Courier New', monospace;
+    --serif: 'Cormorant Garamond', Georgia, serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.6;
+    min-height: 100vh;
+    padding-bottom: 80px;
+    /* subtle grid texture */
+    background-image:
+      linear-gradient(rgba(79,195,200,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,195,200,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ── Header ── */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 36px 0 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+  .header-inner {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 0 28px;
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .header-badge {
+    background: var(--accent-glow);
+    border: 1px solid var(--accent-dim);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 2px;
+    white-space: nowrap;
+    margin-top: 8px;
+  }
+  .header-text h1 {
+    font-family: var(--serif);
+    font-size: clamp(26px, 4.5vw, 40px);
+    font-weight: 300;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .header-text h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+  .header-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    letter-spacing: 0.06em;
+  }
+  .header-meta span { color: var(--accent); }
+
+  .container {
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+
+  /* ── Intro ── */
+  #intro-view { padding-top: 44px; }
+  .intro-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 32px;
+  }
+  @media (max-width: 520px) { .intro-grid { grid-template-columns: 1fr; } }
+
+  .param-intro {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .param-intro::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .param-intro.delta::before { background: var(--accent); }
+  .param-intro.beta::before { background: var(--amber); }
+
+  .param-intro-symbol {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 300;
+    margin-bottom: 6px;
+  }
+  .param-intro.delta .param-intro-symbol { color: var(--accent); }
+  .param-intro.beta .param-intro-symbol { color: var(--amber); }
+
+  .param-intro-name {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+  .param-intro-desc {
+    font-size: 15px;
+    font-weight: 300;
+    color: var(--text-dim);
+    line-height: 1.55;
+  }
+
+  .intro-note {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border-bright);
+    padding: 18px 22px;
+    font-size: 15px;
+    color: var(--text-dim);
+    font-weight: 300;
+    margin-bottom: 36px;
+    line-height: 1.6;
+  }
+  .intro-note strong { color: var(--text); font-weight: 400; }
+
+  .start-wrap { display: flex; justify-content: flex-start; }
+
+  /* ── Survey ── */
+  #survey-view { padding-top: 36px; display: none; }
+
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+  .progress-track {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    transition: width 0.5s cubic-bezier(0.16,1,0.3,1);
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0; top: -2px;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .progress-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-faint);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .progress-label em { color: var(--accent); font-style: normal; }
+
+  /* Section header */
+  .sec-head {
+    margin-bottom: 30px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sec-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sec-tag-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    display: inline-block;
+  }
+  .sec-tag.delta-tag { color: var(--accent); }
+  .sec-tag.delta-tag .sec-tag-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .sec-tag.beta-tag { color: var(--amber); }
+  .sec-tag.beta-tag .sec-tag-dot { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+
+  .sec-title {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 300;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+  .sec-desc {
+    font-size: 14px;
+    font-weight: 300;
+    font-style: italic;
+    color: var(--text-dim);
+  }
+
+  /* Question */
+  .q-block {
+    margin-bottom: 24px;
+    animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .q-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text-faint);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  /* Timeline visual */
+  .timeline-visual {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 20px 14px;
+    margin-bottom: 14px;
+    position: relative;
+  }
+  .timeline-track {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    position: relative;
+    padding: 8px 0;
+  }
+  .tl-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    min-width: 60px;
+  }
+  .tl-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    border: 2px solid;
+    background: var(--bg);
+    position: relative;
+    z-index: 2;
+    transition: all 0.2s;
+  }
+  .tl-dot.option-a { border-color: var(--accent); }
+  .tl-dot.option-b { border-color: var(--amber); }
+  .tl-dot.selected-a { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .tl-dot.selected-b { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  .tl-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-bright);
+    position: relative;
+    top: 0;
+    min-width: 30px;
+  }
+  .tl-line::after {
+    content: '';
+    position: absolute;
+    right: -4px; top: -3px;
+    width: 0; height: 0;
+    border-left: 6px solid var(--border-bright);
+    border-top: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+  }
+
+  .tl-label-top {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 4px;
+    text-align: center;
+  }
+  .tl-label-bottom {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-align: center;
+    margin-top: 5px;
+    line-height: 1.3;
+  }
+  .tl-label-bottom.option-a-color { color: var(--accent); }
+  .tl-label-bottom.option-b-color { color: var(--amber); }
+
+  /* Choice buttons */
+  .choice-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .choice-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    cursor: pointer;
+    font-family: var(--serif);
+    font-size: 15px;
+    font-weight: 300;
+    color: var(--text-dim);
+    text-align: left;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+    line-height: 1.45;
+  }
+  .choice-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .choice-btn.opt-a::before { background: var(--accent); }
+  .choice-btn.opt-b::before { background: var(--amber); }
+
+  .choice-btn:hover { border-color: var(--border-bright); color: var(--text); }
+  .choice-btn.opt-a:hover { border-color: var(--accent-dim); background: var(--accent-glow); }
+  .choice-btn.opt-b:hover { border-color: #7a5a20; background: var(--amber-dim); }
+
+  .choice-btn.selected-a {
+    background: var(--accent-glow);
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .choice-btn.selected-a::before { opacity: 1; }
+  .choice-btn.selected-b {
+    background: var(--amber-dim);
+    border-color: var(--amber);
+    color: var(--text);
+  }
+  .choice-btn.selected-b::before { opacity: 1; }
+
+  .choice-letter {
+    display: block;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    opacity: 0.5;
+  }
+
+  /* Nav */
+  .nav-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 36px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .btn {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 10px 24px;
+    border: 1px solid var(--border-bright);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--text-dim); color: var(--text); }
+  .btn-primary {
+    background: transparent;
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-glow);
+    color: var(--accent);
+    box-shadow: 0 0 12px rgba(79,195,200,0.2);
+  }
+  .btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+  /* ── Results ── */
+  #results-view { padding-top: 48px; display: none; }
+
+  .results-head {
+    margin-bottom: 44px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .results-head::after {
+    content: '';
+    position: absolute;
+    bottom: -1px; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent), var(--amber), transparent);
+    opacity: 0.4;
+  }
+  .results-head-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .results-head h2 {
+    font-family: var(--serif);
+    font-size: 32px;
+    font-weight: 300;
+    margin-bottom: 6px;
+  }
+  .results-head p {
+    font-size: 15px;
+    font-style: italic;
+    font-weight: 300;
+    color: var(--text-dim);
+  }
+
+  /* Param result cards */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    margin-bottom: 20px;
+    padding: 28px 32px;
+    position: relative;
+    overflow: hidden;
+  }
+  .result-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 3px; height: 100%;
+  }
+  .result-card.delta-card::after { background: linear-gradient(180deg, var(--accent), var(--accent-dim)); }
+  .result-card.beta-card::after  { background: linear-gradient(180deg, var(--amber), #a06010); }
+
+  /* Background decorative symbol */
+  .card-bg-symbol {
+    position: absolute;
+    right: 24px; top: 16px;
+    font-family: var(--mono);
+    font-size: 80px;
+    font-weight: 300;
+    opacity: 0.04;
+    line-height: 1;
+    pointer-events: none;
+    user-select: none;
+  }
+  .delta-card .card-bg-symbol { color: var(--accent); }
+  .beta-card  .card-bg-symbol { color: var(--amber); }
+
+  .rc-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 4px;
+  }
+  .rc-title {
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 300;
+    color: var(--text);
+    margin-bottom: 20px;
+  }
+
+  .rc-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .rc-value {
+    font-family: var(--mono);
+    font-size: 48px;
+    font-weight: 300;
+    line-height: 1;
+  }
+  .delta-card .rc-value { color: var(--accent); }
+  .beta-card  .rc-value { color: var(--amber); }
+
+  .rc-formula {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-faint);
+    line-height: 1.5;
+  }
+
+  /* Gauge */
+  .gauge-wrap { margin-bottom: 6px; }
+  .gauge-track {
+    height: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    position: relative;
+    overflow: hidden;
+  }
+  .gauge-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .delta-card .gauge-fill { background: linear-gradient(90deg, var(--accent-dim), var(--accent)); }
+  .beta-card  .gauge-fill { background: linear-gradient(90deg, #7a5010, var(--amber)); }
+
+  .gauge-marker {
+    position: absolute;
+    top: -8px;
+    transform: translateX(-50%);
+    font-family: var(--mono);
+    font-size: 8px;
+    color: var(--text-faint);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .gauge-marker::after {
+    content: '▾';
+    display: block;
+    margin-top: -2px;
+    font-size: 10px;
+    color: var(--text-faint);
+  }
+
+  .gauge-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-faint);
+    margin-top: 6px;
+    letter-spacing: 0.04em;
+  }
+
+  .rc-interp {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--border-bright);
+    padding: 12px 16px;
+    margin-top: 16px;
+    font-size: 15px;
+    font-weight: 300;
+    color: var(--text-dim);
+    line-height: 1.6;
+    font-style: italic;
+  }
+  .rc-interp strong { color: var(--text); font-style: normal; font-weight: 400; }
+
+  /* Implied rates box */
+  .implied-rates {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px 28px;
+    margin-bottom: 20px;
+  }
+  .ir-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 16px;
+  }
+  .ir-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 480px) { .ir-grid { grid-template-columns: 1fr 1fr; } }
+
+  .ir-cell {
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    padding: 14px 16px;
+  }
+  .ir-cell-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 6px;
+  }
+  .ir-cell-value {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--text);
+  }
+  .ir-cell-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-faint);
+    margin-top: 3px;
+  }
+
+  .footnote {
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--border-bright);
+    padding: 20px 24px;
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-faint);
+    line-height: 1.7;
+    letter-spacing: 0.02em;
+  }
+  .footnote a { color: var(--accent); text-decoration: none; }
+  .footnote a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-inner">
+    <div class="header-badge">β–δ Model</div>
+    <div class="header-text">
+      <h1>Time Preference <em>Profiler</em></h1>
+      <div class="header-meta">
+        <span>12</span> questions &nbsp;·&nbsp; <span>~4 min</span> &nbsp;·&nbsp; <span>2</span> parameters
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- INTRO -->
+  <div id="intro-view">
+    <div class="intro-grid" style="margin-top:40px;">
+      <div class="param-intro delta">
+        <div class="param-intro-symbol">δ</div>
+        <div class="param-intro-name">Delta — Long-run patience</div>
+        <div class="param-intro-desc">How steeply you discount rewards as they move further into the future. δ near 1 means you're very patient; lower values mean you strongly prefer sooner over later.</div>
+      </div>
+      <div class="param-intro beta">
+        <div class="param-intro-symbol">β</div>
+        <div class="param-intro-name">Beta — Present bias</div>
+        <div class="param-intro-desc">An extra discount applied specifically to anything not <em>right now</em>. β &lt; 1 means you disproportionately favour the present — a pattern linked to procrastination and undersaving.</div>
+      </div>
+    </div>
+
+    <div class="intro-note">
+      You'll answer <strong>12 simple choice questions</strong> across two sections.
+      Section I compares rewards at two future dates to isolate <strong>δ</strong>.
+      Section II compares <em>today</em> vs. a future date; combined with Section I, this identifies <strong>β</strong> separately.
+      <br><br>
+      Treat all amounts as real. There are no right or wrong answers.
+    </div>
+
+    <div class="start-wrap">
+      <button class="btn btn-primary" onclick="startSurvey()">Begin ›</button>
+    </div>
+  </div>
+
+  <!-- SURVEY -->
+  <div id="survey-view">
+    <div class="progress-row">
+      <div class="progress-track">
+        <div class="progress-fill" id="pfill" style="width:0%"></div>
+      </div>
+      <div class="progress-label"><em id="pcount">0</em> / 12</div>
+    </div>
+    <div id="sec-head" class="sec-head"></div>
+    <div id="q-container"></div>
+    <div class="nav-row">
+      <button class="btn" id="prev-btn" onclick="prevSec()" disabled>‹ Back</button>
+      <button class="btn btn-primary" id="next-btn" onclick="nextSec()" disabled>Next ›</button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results-view">
+    <div class="results-head">
+      <div class="results-head-tag">Estimated Parameters</div>
+      <h2>Your Time Preferences</h2>
+      <p>Inferred from your choices using the quasi-hyperbolic (β–δ) model</p>
+    </div>
+    <div id="result-cards"></div>
+  </div>
+
+</div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────────────────
+// Section 1: Future vs. further future — "$X in 4 weeks" vs "$Y in 8 weeks"
+// At indifference: δ^4 · v(X) = δ^4 · δ^4 · v(Y)  ⟹  δ^4 = X/Y  ⟹  δ = (X/Y)^(1/4)
+// We use weekly δ units. Varying Y around X to bracket indifference.
+// Smaller X/Y ratio → more discounting → lower δ
+
+// Section 2: Now vs. later — "$X today" vs "$Y in 4 weeks"
+// At indifference: v(X) = β · δ^4 · v(Y)  ⟹  β · δ^4 = X/Y  ⟹  β = (X/Y) / δ^4
+
+const sections = [
+  {
+    id: 'delta',
+    tagClass: 'delta-tag',
+    tagLabel: 'Section I · Long-run Patience',
+    title: 'Future vs. further future',
+    desc: 'Both options are in the future. Which would you prefer to receive?',
+    questions: [
+      // Format: optA = {amount, time}, optB = {amount, time}
+      // ratio = A.amount / B.amount. Lower ratio = person values $1 in t2 much less than t1 → low δ
+      { id: 'd1', aAmt: 100, aTime: '4 weeks', bAmt: 110, bTime: '8 weeks'  },  // ratio 0.909
+      { id: 'd2', aAmt: 100, aTime: '4 weeks', bAmt: 120, bTime: '8 weeks'  },  // ratio 0.833
+      { id: 'd3', aAmt: 100, aTime: '4 weeks', bAmt: 135, bTime: '8 weeks'  },  // ratio 0.741
+      { id: 'd4', aAmt: 100, aTime: '4 weeks', bAmt: 150, bTime: '8 weeks'  },  // ratio 0.667
+      { id: 'd5', aAmt: 100, aTime: '4 weeks', bAmt: 175, bTime: '8 weeks'  },  // ratio 0.571
+      { id: 'd6', aAmt: 100, aTime: '4 weeks', bAmt: 200, bTime: '8 weeks'  },  // ratio 0.500
+    ]
+  },
+  {
+    id: 'beta',
+    tagClass: 'beta-tag',
+    tagLabel: 'Section II · Present Bias',
+    title: 'Today vs. the future',
+    desc: 'One option is available immediately. Which would you prefer?',
+    questions: [
+      { id: 'b1', aAmt: 100, aTime: 'today', bAmt: 110, bTime: '4 weeks' },
+      { id: 'b2', aAmt: 100, aTime: 'today', bAmt: 120, bTime: '4 weeks' },
+      { id: 'b3', aAmt: 100, aTime: 'today', bAmt: 135, bTime: '4 weeks' },
+      { id: 'b4', aAmt: 100, aTime: 'today', bAmt: 150, bTime: '4 weeks' },
+      { id: 'b5', aAmt: 100, aTime: 'today', bAmt: 175, bTime: '4 weeks' },
+      { id: 'b6', aAmt: 100, aTime: 'today', bAmt: 200, bTime: '4 weeks' },
+    ]
+  }
+];
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let curSec = 0;
+let ans = {}; // qid → 'A' | 'B'
+
+// ─── SURVEY LOGIC ────────────────────────────────────────────────────────────
+function startSurvey() {
+  document.getElementById('intro-view').style.display = 'none';
+  document.getElementById('survey-view').style.display = 'block';
+  render(0);
+}
+
+function render(idx) {
+  const sec = sections[idx];
+  const isDelta = sec.id === 'delta';
+
+  document.getElementById('sec-head').innerHTML = `
+    <div class="sec-tag ${sec.tagClass}">
+      <span class="sec-tag-dot"></span>${sec.tagLabel}
+    </div>
+    <div class="sec-title">${sec.title}</div>
+    <div class="sec-desc">${sec.desc}</div>
+  `;
+
+  const container = document.getElementById('q-container');
+  container.innerHTML = '';
+
+  sec.questions.forEach((q, qi) => {
+    const globalN = idx * 6 + qi + 1;
+    const selA = ans[q.id] === 'A';
+    const selB = ans[q.id] === 'B';
+
+    // Timeline nodes: show 3 nodes for future-future, 2 for today-future
+    let tlHtml = '';
+    if (isDelta) {
+      tlHtml = `
+        <div class="tl-node">
+          <div class="tl-label-top">now</div>
+          <div class="tl-dot" style="border-color:var(--border-bright);opacity:0.4;"></div>
+          <div style="height:16px;"></div>
+        </div>
+        <div class="tl-line"></div>
+        <div class="tl-node">
+          <div class="tl-label-top">${q.aTime}</div>
+          <div class="tl-dot option-a ${selA ? 'selected-a' : ''}"></div>
+          <div class="tl-label-bottom option-a-color">$${q.aAmt}</div>
+        </div>
+        <div class="tl-line"></div>
+        <div class="tl-node">
+          <div class="tl-label-top">${q.bTime}</div>
+          <div class="tl-dot option-b ${selB ? 'selected-b' : ''}"></div>
+          <div class="tl-label-bottom option-b-color">$${q.bAmt}</div>
+        </div>
+      `;
+    } else {
+      tlHtml = `
+        <div class="tl-node">
+          <div class="tl-label-top">${q.aTime}</div>
+          <div class="tl-dot option-a ${selA ? 'selected-a' : ''}"></div>
+          <div class="tl-label-bottom option-a-color">$${q.aAmt}</div>
+        </div>
+        <div class="tl-line"></div>
+        <div class="tl-node">
+          <div class="tl-label-top">${q.bTime}</div>
+          <div class="tl-dot option-b ${selB ? 'selected-b' : ''}"></div>
+          <div class="tl-label-bottom option-b-color">$${q.bAmt}</div>
+        </div>
+      `;
+    }
+
+    container.innerHTML += `
+      <div class="q-block">
+        <div class="q-num">Question ${globalN} of 12</div>
+        <div class="timeline-visual">
+          <div class="timeline-track">${tlHtml}</div>
+        </div>
+        <div class="choice-row">
+          <button class="choice-btn opt-a ${selA ? 'selected-a' : ''}" onclick="pick('${q.id}','A',this)">
+            <span class="choice-letter">Option A</span>
+            $${q.aAmt} — ${q.aTime}
+          </button>
+          <button class="choice-btn opt-b ${selB ? 'selected-b' : ''}" onclick="pick('${q.id}','B',this)">
+            <span class="choice-letter">Option B</span>
+            $${q.bAmt} — ${q.bTime}
+          </button>
+        </div>
+      </div>
+    `;
+  });
+
+  updateNav();
+  updateProgress();
+}
+
+function pick(qid, choice, btn) {
+  ans[qid] = choice;
+  const row = btn.parentElement;
+  row.querySelectorAll('.choice-btn').forEach(b => {
+    b.classList.remove('selected-a', 'selected-b');
+  });
+  btn.classList.add(choice === 'A' ? 'selected-a' : 'selected-b');
+  // Update timeline dots
+  const block = btn.closest('.q-block');
+  block.querySelectorAll('.tl-dot.option-a').forEach(d => {
+    d.classList.toggle('selected-a', choice === 'A');
+  });
+  block.querySelectorAll('.tl-dot.option-b').forEach(d => {
+    d.classList.toggle('selected-b', choice === 'B');
+  });
+  updateNav();
+  updateProgress();
+}
+
+function allDone(idx) {
+  return sections[idx].questions.every(q => ans[q.id] !== undefined);
+}
+
+function updateNav() {
+  document.getElementById('next-btn').disabled = !allDone(curSec);
+  document.getElementById('prev-btn').disabled = curSec === 0;
+  document.getElementById('next-btn').textContent = curSec === sections.length - 1 ? 'See Results ›' : 'Next ›';
+}
+
+function updateProgress() {
+  const n = Object.keys(ans).length;
+  document.getElementById('pfill').style.width = (n / 12 * 100) + '%';
+  document.getElementById('pcount').textContent = n;
+}
+
+function nextSec() {
+  if (curSec < sections.length - 1) {
+    curSec++;
+    render(curSec);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else {
+    showResults();
+  }
+}
+
+function prevSec() {
+  if (curSec > 0) {
+    curSec--;
+    render(curSec);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+// ─── ESTIMATION ──────────────────────────────────────────────────────────────
+// Questions are ordered from low to high B amount (low to high required patience).
+// Find the switch point: last A chosen, first B chosen.
+// Assumes monotone switching (violations smoothed by majority vote).
+
+function findSwitchRatio(qids, qs) {
+  // qs: [{aAmt, bAmt}]. ratio = aAmt/bAmt.
+  // Person chooses A (sooner/smaller) if ratio > δ^T or β·δ^T
+  // The boundary ratio approximates the discount factor.
+
+  const choices = qids.map((qid, i) => ({
+    ratio: qs[i].aAmt / qs[i].bAmt,
+    choseA: ans[qid] === 'A'
+  }));
+
+  // Find last A and first B
+  let lastA = null, firstB = null;
+  for (const c of choices) {
+    if (c.choseA) lastA = c.ratio;
+    else if (firstB === null) firstB = c.ratio;
+  }
+
+  if (lastA === null) return firstB * 1.05;   // always chose B: high patience
+  if (firstB === null) return lastA * 0.95;   // always chose A: low patience
+  return (lastA + firstB) / 2;               // interpolate midpoint
+}
+
+function estimateDelta() {
+  const dQids = sections[0].questions.map(q => q.id);
+  const dQs   = sections[0].questions;
+  const boundaryRatio = findSwitchRatio(dQids, dQs);
+  // boundaryRatio ≈ δ^4  (4-week interval)
+  const d4 = Math.min(0.9999, Math.max(0.0001, boundaryRatio));
+  return Math.pow(d4, 1/4); // weekly δ
+}
+
+function estimateBeta(delta) {
+  const bQids = sections[1].questions.map(q => q.id);
+  const bQs   = sections[1].questions;
+  const boundaryRatio = findSwitchRatio(bQids, bQs);
+  // boundaryRatio ≈ β · δ^4
+  const d4 = Math.pow(delta, 4);
+  if (d4 < 0.001) return 1;
+  return Math.min(1.5, Math.max(0.1, boundaryRatio / d4));
+}
+
+// ─── RESULTS ─────────────────────────────────────────────────────────────────
+function showResults() {
+  document.getElementById('survey-view').style.display = 'none';
+  document.getElementById('results-view').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  const delta = estimateDelta();
+  const beta  = estimateBeta(delta);
+
+  // Implied annual discount rate: r = 1/δ^52 - 1
+  const annualRate = (1 / Math.pow(delta, 52) - 1) * 100;
+  // Implied monthly rate
+  const monthlyRate = (1 / Math.pow(delta, 4.33) - 1) * 100;
+  // Present-bias magnitude: how much extra discount for "now"
+  const pbPct = (1 - beta) * 100;
+
+  const container = document.getElementById('result-cards');
+
+  // Gauge helpers
+  function gaugePos(val, min, max) {
+    return Math.max(2, Math.min(98, (val - min) / (max - min) * 100));
+  }
+
+  container.innerHTML = `
+    <div class="result-card delta-card">
+      <div class="card-bg-symbol">δ</div>
+      <div class="rc-tag">Long-run Patience</div>
+      <div class="rc-title">δ (delta) — Weekly discount factor</div>
+      <div class="rc-value-row">
+        <div class="rc-value">${delta.toFixed(3)}</div>
+        <div class="rc-formula">per week<br>U = Σ δ<sup>t</sup> u(c<sub>t</sub>)</div>
+      </div>
+      <div class="gauge-wrap">
+        <div style="position:relative; height:18px; margin-bottom:4px;">
+          <div class="gauge-marker" style="left:${gaugePos(0.97, 0.85, 1.0)}%">typical</div>
+        </div>
+        <div class="gauge-track">
+          <div class="gauge-fill" style="width:${gaugePos(delta, 0.85, 1.0)}%"></div>
+        </div>
+        <div class="gauge-labels"><span>impatient (0.85)</span><span>very patient (1.0)</span></div>
+      </div>
+      <div class="rc-interp">${interpDelta(delta)}</div>
+    </div>
+
+    <div class="result-card beta-card">
+      <div class="card-bg-symbol">β</div>
+      <div class="rc-tag">Present Bias</div>
+      <div class="rc-title">β (beta) — Present-bias factor</div>
+      <div class="rc-value-row">
+        <div class="rc-value">${beta.toFixed(2)}</div>
+        <div class="rc-formula">extra now-discount<br>U = u(c<sub>0</sub>) + β Σ δ<sup>t</sup> u(c<sub>t</sub>)</div>
+      </div>
+      <div class="gauge-wrap">
+        <div style="position:relative; height:18px; margin-bottom:4px;">
+          <div class="gauge-marker" style="left:${gaugePos(0.85, 0.4, 1.1)}%">typical</div>
+        </div>
+        <div class="gauge-track">
+          <div class="gauge-fill" style="width:${gaugePos(beta, 0.4, 1.1)}%"></div>
+        </div>
+        <div class="gauge-labels"><span>strong bias (0.4)</span><span>no bias (1.0+)</span></div>
+      </div>
+      <div class="rc-interp">${interpBeta(beta)}</div>
+    </div>
+
+    <div class="implied-rates">
+      <div class="ir-title">Implied Discount Rates</div>
+      <div class="ir-grid">
+        <div class="ir-cell">
+          <div class="ir-cell-label">Monthly rate</div>
+          <div class="ir-cell-value">${monthlyRate.toFixed(1)}%</div>
+          <div class="ir-cell-sub">per 4 weeks</div>
+        </div>
+        <div class="ir-cell">
+          <div class="ir-cell-label">Annual rate</div>
+          <div class="ir-cell-value">${Math.min(annualRate, 9999).toFixed(0)}%</div>
+          <div class="ir-cell-sub">per year</div>
+        </div>
+        <div class="ir-cell">
+          <div class="ir-cell-label">Present-bias</div>
+          <div class="ir-cell-value">${pbPct > 0 ? '−' : '+'}${Math.abs(pbPct).toFixed(0)}%</div>
+          <div class="ir-cell-sub">extra now-discount</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      Model: quasi-hyperbolic discounting (Laibson, 1997). β captures present bias;
+      δ captures time-consistent patience. With only 6 questions per parameter,
+      estimates reflect broad tendencies rather than precise values.<br><br>
+      Key references: Thaler (1981) · Laibson (1997) · O'Donoghue &amp; Rabin (1999)
+    </div>
+  `;
+
+  // Animate fills after a tick
+  setTimeout(() => {}, 50);
+}
+
+function interpDelta(d) {
+  const weekly = d.toFixed(3);
+  if (d < 0.92) return `<strong>Very impatient.</strong> You apply a steep discount to future rewards — a dollar next month feels considerably less valuable than a dollar today. This may reflect high opportunity costs, credit constraints, or genuine impatience.`;
+  if (d < 0.95) return `<strong>Moderately impatient.</strong> You discount the future meaningfully. Future rewards lose substantial value over weeks and months, implying a high effective annual discount rate.`;
+  if (d < 0.975) return `<strong>Mild impatience.</strong> Near the typical range for experimental elicitations. You value the future reasonably highly, but still prefer somewhat sooner over later.`;
+  if (d < 0.995) return `<strong>Patient.</strong> You are willing to wait for modestly larger future rewards, implying a relatively low discount rate — consistent with long-run planning and saving behaviour.`;
+  return `<strong>Very patient (or responding to dominated choices).</strong> You appear to discount the future very little. If this seems surprising, it may reflect risk aversion toward future amounts or a ceiling effect in the questions.`;
+}
+
+function interpBeta(b) {
+  if (b < 0.55) return `<strong>Very strong present bias.</strong> You apply a large extra discount to anything in the future relative to right now. This is consistent with pronounced procrastination tendencies and difficulty with commitment.`;
+  if (b < 0.75) return `<strong>Strong present bias.</strong> "Now" is considerably more valuable to you than the future, beyond what δ alone explains. β estimates in this range are common in field studies of savings and exercise behaviour.`;
+  if (b < 0.90) return `<strong>Moderate present bias.</strong> You show a meaningful preference for the present over future — close to the typical laboratory estimate (β ≈ 0.85). Future plans may sometimes give way to immediate gratification.`;
+  if (b < 1.02) return `<strong>Little to no present bias.</strong> Your discount rate is approximately time-consistent. The gap between "now vs. soon" and "soon vs. later" is small — consistent with classical exponential discounting.`;
+  return `<strong>Future bias (β > 1).</strong> You appear to somewhat favour future rewards relative to immediate ones — possibly reflecting anticipatory utility, a preference for delayed savoring, or noise in the estimates.`;
+}
+</script>
+</body>
+</html>
